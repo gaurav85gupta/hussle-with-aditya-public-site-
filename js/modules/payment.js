@@ -71,6 +71,18 @@
             if (settled) return;
             settled = true;
             say('Payment was not completed. Your details are saved — you can pay again whenever you are ready.', 'info');
+            /* Tell the server right away so this attempt's 'created' slot frees up
+               immediately instead of staying reserved until the server's own
+               15-minute abandoned-attempt expiry. Fire-and-forget: this is a
+               best-effort cleanup, not something the customer should ever be
+               blocked on — if it fails (network blip), the next "Pay Now" click
+               still works, just without the instant retry (the stale-attempt
+               expiry on the server is the fallback safety net either way). */
+            Api.request('/public/payments/cancel-order', {
+              method: 'POST',
+              timeoutMs: 8000,
+              body: { razorpay_order_id: order.orderId }
+            }).catch(function () {});
             resolve('cancelled');
           }
         },
